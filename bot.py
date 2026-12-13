@@ -357,7 +357,16 @@ def main():
         target = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
         minutes_left = (target - now).total_seconds() / 60
         if minutes_left > cfg.get("max_wait_minutes", 320):
-            log(f"Too early: {minutes_left:.0f} min until {target:%H:%M}. A later run will handle today.")
+            # GitHub's own schedule is unreliable, so this run keeps the day alive itself:
+            # it waits as long as one run may, then starts a fresh run to carry on waiting.
+            nap = max(10, min(300, minutes_left - 240))
+            log(f"{minutes_left:.0f} min until {target:%H:%M}. Waiting {nap:.0f} min, "
+                "then handing over to a new run.")
+            time.sleep(nap * 60)
+            out = os.environ.get("GITHUB_OUTPUT")
+            if out:
+                with open(out, "a", encoding="utf-8") as f:
+                    f.write("relay=true\n")
             return
         log(f"Post time is {target:%H:%M}; now {now:%H:%M}." if minutes_left > 0
             else f"Post time {target:%H:%M} has passed; publishing straight away.")

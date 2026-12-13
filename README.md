@@ -64,7 +64,7 @@ Every published topic is saved in `history.json` with its date and category. Bef
 
 ## Good to know
 
-- GitHub starts scheduled runs late, sometimes by hours. The bot therefore starts several times a day, prepares the post early, and waits until `post_time` to publish. Pressing **Run workflow** by hand publishes immediately.
+- GitHub often skips or delays scheduled runs by hours. So any run that starts keeps waiting for `post_time` itself, handing over to a fresh run about every 5 hours. One run on a day is enough for an on-time post. Pressing **Run workflow** by hand publishes immediately.
 - If a run fails (expired key, bot removed from the channel), GitHub emails you. Nothing is posted that day; fix the cause and press **Run workflow**.
 - AI model names are retired from time to time. The bot tries several Gemini names in order; if all stop working, put a current name in `ai.model`.
 - AI can make mistakes, including in grammar explanations and "facts". Skim the channel now and then, and delete or edit a post in Telegram if one is wrong.

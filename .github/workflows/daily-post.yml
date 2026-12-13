@@ -3,12 +3,10 @@ name: Daily IELTSATION post
 on:
   schedule:
     # The posting time is set in config.json ("post_time", Tashkent time) - NOT here.
-    # GitHub starts scheduled runs hours late, so several runs are started during
-    # the day. The first one that begins within about 5 hours of post_time prepares
-    # the post, waits, and publishes exactly on time; the others see it and quit.
-    # Times below are UTC (Tashkent 09:07, 11:07, 13:07, 15:07, 17:07, 18:37, 19:37).
-    - cron: "7 4,6,8,10,12 * * *"
-    - cron: "37 13,14 * * *"
+    # GitHub often skips or delays these runs by hours. Any run that does start
+    # keeps waiting for post_time itself, handing over to a fresh run every
+    # ~5 hours ("relay"), so ONE run on a day is enough for an on-time post.
+    - cron: "17 */2 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -19,6 +17,10 @@ on:
         description: "Preview another weekday (e.g. monday). Leave empty for today"
         type: string
         default: ""
+      relay:
+        description: "Internal: started by the bot to keep waiting for the posting time"
+        type: boolean
+        default: false
       force:
         description: "Publish even if a post already went out today"
         type: boolean
@@ -26,6 +28,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: daily-post
@@ -39,6 +42,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Generate and publish
+        id: bot
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -46,7 +50,7 @@ jobs:
         run: >
           python3 bot.py
           ${{ inputs.dry_run && '--dry-run' || '' }}
-          ${{ github.event_name == 'schedule' && '--wait' || '' }}
+          ${{ (github.event_name == 'schedule' || inputs.relay) && '--wait' || '' }}
           ${{ inputs.force && '--force' || '' }}
           ${{ inputs.day && format('--day {0}', inputs.day) || '' }}
 
@@ -56,3 +60,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add history.json
           git diff --cached --quiet || (git commit -m "Posted $(date -u +%F)" && git push)
+
+      - name: Hand over to a new run to keep waiting
+        if: steps.bot.outputs.relay == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run daily-post.yml --repo "${{ github.repository }}" --ref main -f relay=true
